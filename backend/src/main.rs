@@ -88,13 +88,18 @@ async fn upload_csv(pool: web::Data<PgPool>, mut payload: Multipart) -> Result<H
     let mut inserted = 0;
     for record in reader.records() {
         let record = record.map_err(error::ErrorBadRequest)?;
+        if let (Some(out_idx), Some(in_idx)) = (withdrawal_idx, deposit_idx) {
+            let withdrawal = parse_optional_amount(record.get(out_idx).unwrap_or(""))?;
+            let deposit = parse_optional_amount(record.get(in_idx).unwrap_or(""))?;
+            if withdrawal.is_none() && deposit.is_none() { continue; }
+        }
         let date_text = record.get(date_idx).unwrap_or("").trim();
         let date = NaiveDate::parse_from_str(date_text, "%Y-%m-%d")
             .or_else(|_| NaiveDate::parse_from_str(date_text, "%Y/%m/%d"))
             .or_else(|_| NaiveDate::parse_from_str(date_text, "%Y年%m月%d日"))
             .map_err(error::ErrorBadRequest)?;
         let description = record.get(description_idx).unwrap_or("").trim();
-        if description.is_empty() { return Err(error::ErrorBadRequest("description cannot be empty")); }
+        let description = if description.is_empty() { "内容未記載" } else { description };
 
         let (amount, kind) = if let (Some(out_idx), Some(in_idx)) = (withdrawal_idx, deposit_idx) {
             let withdrawal = parse_optional_amount(record.get(out_idx).unwrap_or(""))?;

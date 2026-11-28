@@ -18,6 +18,7 @@
 - スクリプトが Docker イメージをビルドして各コンテナを起動
   - backend 内で `cargo run`、frontend 内で `npm install` と `npm run dev` を `docker exec` から実行します
   - backend と frontend のソースは Compose でコンテナにバインドマウントされるのでホスト側での変更がコンテナから見えます
+  - 実行ごとにアプリ用コンテナを再起動し、ソース変更を反映します
 - 画面は http://localhost:5173 API は http://localhost:8080 で利用できます
 - 停止は `docker compose down` です
 - DB のデータは Docker volume に保存されます
@@ -36,6 +37,7 @@
 - 金額欄の桁区切りカンマは CSV の引用符で囲まれている必要があります（例: `"3,200"`）
 - 引出しを支出、預入れを収入として判定し、残高・メモ・ラベルも保存します
 - 金額欄が両方空の行は読み飛ばします
+- 取引内容が空欄の場合は「内容未記載」として取り込みます
 - アップロードした CSV ファイル自体はディスクや Docker volume に保存しません
 - 受信データはメモリ上でパースし DB への登録後にリクエスト処理が終わると破棄されます
 - 取引は `transactions` テーブルに保存され、`GET /api/transactions?year=2026&month=11&kind=expense` で絞り込めます

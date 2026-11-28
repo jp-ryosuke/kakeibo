@@ -5,6 +5,8 @@ cd "$(dirname "$0")"
 # Start PostgreSQL and the two development containers first. The app processes
 # are started below with docker exec so they stay attached to these containers.
 docker compose up -d --build
+# Clear previously detached app processes before launching fresh ones.
+docker compose restart backend frontend
 
 backend_id="$(docker compose ps -q backend)"
 frontend_id="$(docker compose ps -q frontend)"
@@ -18,5 +20,5 @@ docker exec -d "$backend_id" cargo run --manifest-path /app/Cargo.toml
 docker exec "$frontend_id" npm install
 docker exec -d "$frontend_id" npm run dev -- --host 0.0.0.0
 
-echo "家計簿アプリを起動しました: http://localhost:5173"
-echo "停止するには docker compose down を実行してください。"
+echo "open in your browser: 'http://localhost:5173'"
+echo "stop to execute 'docker compose down'"
