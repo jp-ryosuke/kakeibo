@@ -1,0 +1,139 @@
+use actix_cors::Cors;
+use actix_multipart::Multipart;
+use actix_web::{error, get, post, web, App, HttpResponse, HttpServer, Result};
+use chrono::NaiveDate;
+use encoding_rs::SHIFT_JIS;
+use futures_util::TryStreamExt;
+use serde::Serialize;
+use sqlx::{postgres::PgPoolOptions, PgPool};
+use std::env;
+
+#[derive(Serialize, sqlx::FromRow)]
+struct Transaction {
+    id: i64,
+    transaction_date: NaiveDate,
+    description: String,
+    amount: i64,
+    kind: String,
+    balance: Option<i64>,
+    memo: Option<String>,
+    label: Option<String>,
+}
+
+#[derive(Serialize)]
+struct UploadResult { inserted: usize }
+
+#[get("/health")]
+async fn health() -> HttpResponse { HttpResponse::Ok().body("ok") }
+
+#[get("/api/transactions")]
+async fn list_transactions(
+    pool: web::Data<PgPool>,
+    query: web::Query<std::collections::HashMap<String, String>>,
+) -> Result<HttpResponse> {
+    let year = query.get("year").and_then(|v| v.parse::<i32>().ok());
+    let month = query.get("month").and_then(|v| v.parse::<u32>().ok());
+    let kind = query.get("kind").filter(|v| v.as_str() == "income" || v.as_str() == "expense");
+    let rows = sqlx::query_as::<_, Transaction>(
+        "SELECT id, transaction_date, description, amount, kind, balance, memo, label FROM transactions \
+         WHERE ($1::int IS NULL OR EXTRACT(YEAR FROM transaction_date)::int = $1) \
+         AND ($2::int IS NULL OR EXTRACT(MONTH FROM transaction_date)::int = $2) \
+         AND ($3::text IS NULL OR kind = $3) ORDER BY transaction_date DESC, id DESC")
+        .bind(year).bind(month.map(|m| m as i32)).bind(kind).fetch_all(pool.get_ref()).await
+        .map_err(error::ErrorInternalServerError)?;
+    Ok(HttpResponse::Ok().json(rows))
+}
+
+#[post("/api/transactions/upload")]
+async fn upload_csv(pool: web::Data<PgPool>, mut payload: Multipart) -> Result<HttpResponse> {
+    let mut bytes = Vec::new();
+    while let Some(mut field) = payload.try_next().await.map_err(error::ErrorBadRequest)? {
+        while let Some(chunk) = field.try_next().await.map_err(error::ErrorBadRequest)? {
+            if bytes.len() + chunk.len() > 10 * 1024 * 1024 {
+                return Err(error::ErrorPayloadTooLarge("CSV must be 10 MB or smaller"));
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+    }
+
+    // Bank exports commonly use Shift_JIS; accept UTF-8 as well, including a UTF-8 BOM.
+    let decoded;
+    let csv_bytes = if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        &bytes[3..]
+    } else if std::str::from_utf8(&bytes).is_ok() {
+        bytes.as_slice()
+    } else {
+        let (text, _, had_errors) = SHIFT_JIS.decode(&bytes);
+        if had_errors { return Err(error::ErrorBadRequest("CSV text encoding could not be decoded")); }
+        decoded = text.into_owned().into_bytes();
+        decoded.as_slice()
+    };
+
+    let mut reader = csv::Reader::from_reader(csv_bytes);
+    let headers = reader.headers().map_err(error::ErrorBadRequest)?.clone();
+    let find = |jp: &str, en: &str| headers.iter().position(|h| h == jp).or_else(|| headers.iter().position(|h| h == en));
+    let date_idx = find("年月日", "date").ok_or_else(|| error::ErrorBadRequest("missing 年月日 column"))?;
+    let withdrawal_idx = headers.iter().position(|h| h == "お引出し");
+    let deposit_idx = headers.iter().position(|h| h == "お預入れ");
+    let description_idx = find("お取り扱い内容", "description").ok_or_else(|| error::ErrorBadRequest("missing お取り扱い内容 column"))?;
+    let amount_idx = headers.iter().position(|h| h == "amount");
+    if (withdrawal_idx.is_none() || deposit_idx.is_none()) && amount_idx.is_none() {
+        return Err(error::ErrorBadRequest("missing お引出し / お預入れ columns"));
+    }
+    let balance_idx = headers.iter().position(|h| h == "残高");
+    let memo_idx = headers.iter().position(|h| h == "メモ");
+    let label_idx = headers.iter().position(|h| h == "ラベル");
+
+    let mut tx = pool.begin().await.map_err(error::ErrorInternalServerError)?;
+    let mut inserted = 0;
+    for record in reader.records() {
+        let record = record.map_err(error::ErrorBadRequest)?;
+        let date_text = record.get(date_idx).unwrap_or("").trim();
+        let date = NaiveDate::parse_from_str(date_text, "%Y-%m-%d")
+            .or_else(|_| NaiveDate::parse_from_str(date_text, "%Y/%m/%d"))
+            .or_else(|_| NaiveDate::parse_from_str(date_text, "%Y年%m月%d日"))
+            .map_err(error::ErrorBadRequest)?;
+        let description = record.get(description_idx).unwrap_or("").trim();
+        if description.is_empty() { return Err(error::ErrorBadRequest("description cannot be empty")); }
+
+        let (amount, kind) = if let (Some(out_idx), Some(in_idx)) = (withdrawal_idx, deposit_idx) {
+            let withdrawal = parse_optional_amount(record.get(out_idx).unwrap_or(""))?;
+            let deposit = parse_optional_amount(record.get(in_idx).unwrap_or(""))?;
+            match (withdrawal, deposit) {
+                (Some(out), None) if out > 0 => (out, "expense"),
+                (None, Some(input)) if input > 0 => (input, "income"),
+                (None, None) => continue,
+                _ => return Err(error::ErrorBadRequest("each row must have either a withdrawal or a deposit")),
+            }
+        } else {
+            let signed = parse_optional_amount(record.get(amount_idx.unwrap()).unwrap_or(""))?.unwrap_or(0);
+            (signed.checked_abs().ok_or_else(|| error::ErrorBadRequest("amount is out of range"))?, if signed < 0 { "expense" } else { "income" })
+        };
+        let balance = balance_idx.map(|i| parse_optional_amount(record.get(i).unwrap_or(""))).transpose()?.flatten();
+        let memo = memo_idx.map(|i| record.get(i).unwrap_or("").trim()).filter(|s| !s.is_empty());
+        let label = label_idx.map(|i| record.get(i).unwrap_or("").trim()).filter(|s| !s.is_empty());
+        sqlx::query("INSERT INTO transactions (transaction_date, description, amount, kind, balance, memo, label) VALUES ($1, $2, $3, $4, $5, $6, $7)")
+            .bind(date).bind(description).bind(amount).bind(kind).bind(balance).bind(memo).bind(label).execute(&mut *tx).await
+            .map_err(error::ErrorInternalServerError)?;
+        inserted += 1;
+    }
+    tx.commit().await.map_err(error::ErrorInternalServerError)?;
+    Ok(HttpResponse::Ok().json(UploadResult { inserted }))
+}
+
+fn parse_optional_amount(value: &str) -> Result<Option<i64>> {
+    let value = value.trim().replace(',', "").replace('¥', "").replace('￥', "");
+    if value.is_empty() || value == "-" { return Ok(None); }
+    value.parse::<i64>().map(Some).map_err(error::ErrorBadRequest)
+}
+
+#[actix_web::main]
+async fn main() -> std::io::Result<()> {
+    let database_url = env::var("DATABASE_URL").expect("DATABASE_URL is required");
+    let pool = PgPoolOptions::new().max_connections(5).connect(&database_url).await.expect("database connection failed");
+    sqlx::raw_sql(include_str!("../migrations/0001_create_transactions.sql")).execute(&pool).await.expect("database migration failed");
+    let host = env::var("HOST").unwrap_or_else(|_| "127.0.0.1".into());
+    let port = env::var("PORT").unwrap_or_else(|_| "8080".into());
+    HttpServer::new(move || App::new().wrap(Cors::permissive()).app_data(web::Data::new(pool.clone())).service(health).service(list_transactions).service(upload_csv))
+        .bind(format!("{host}:{port}"))?.run().await
+}
