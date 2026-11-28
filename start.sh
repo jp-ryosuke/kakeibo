@@ -15,6 +15,7 @@ if [ -z "$backend_id" ] || [ -z "$frontend_id" ]; then
 fi
 
 docker exec -d "$backend_id" cargo run --manifest-path /app/Cargo.toml
+docker exec "$frontend_id" npm install
 docker exec -d "$frontend_id" npm run dev -- --host 0.0.0.0
 
 echo "家計簿アプリを起動しました: http://localhost:5173"

@@ -1,22 +1,31 @@
 # 家計簿アプリ
+## アプリケーション構成/技術スタック
 
-React + TypeScript のフロントエンド、Actix-web の Rust API、PostgreSQL 18 で構成する家計簿アプリの初期実装です。
+- フロントエンド
+  - React + TypeScript
+- バックエンド
+  - Rust (Actix)
+- データベース
+  - PostgreSQL 18
 
-## 起動
-
-リポジトリのルートで次を実行します。
+## アプリの起動
+- リポジトリのルートで次を実行します
 
 ```sh
 ./start.sh
 ```
 
-スクリプトが Docker イメージをビルドして各コンテナを起動し、backend 内で `cargo run`、frontend 内で `npm run dev` を `docker exec` から開始します。画面は http://localhost:5173、API は http://localhost:8080 で利用できます。停止は `docker compose down` です。DB のデータは Docker volume に保存されます。
-
-必要に応じて `.env.example` を `.env` にコピーし、`POSTGRES_PASSWORD` を変更してください。
+- スクリプトが Docker イメージをビルドして各コンテナを起動
+  - backend 内で `cargo run`、frontend 内で `npm install` と `npm run dev` を `docker exec` から実行します
+  - backend と frontend のソースは Compose でコンテナにバインドマウントされるのでホスト側での変更がコンテナから見えます
+- 画面は http://localhost:5173 API は http://localhost:8080 で利用できます
+- 停止は `docker compose down` です
+- DB のデータは Docker volume に保存されます
+- 必要に応じて `.env.example` を `.env` にコピーし `POSTGRES_PASSWORD` を変更してください
 
 ## CSV 形式
-
-次の銀行 CSV ヘッダーを読み込みます。Shift_JIS と UTF-8（BOM 付きも含む）に対応しています。
+- 次の CSV ヘッダを読み込みます
+- Shift_JIS と UTF-8（BOM 付きも含む）に対応しています
 
 ```csv
 年月日,お引出し,お預入れ,お取り扱い内容,残高,メモ,ラベル
@@ -24,8 +33,10 @@ React + TypeScript のフロントエンド、Actix-web の Rust API、PostgreSQ
 2026/11/05,,"280,000",給与,"430,000",,給与
 ```
 
-金額欄の桁区切りカンマは CSV の引用符で囲まれている必要があります（例: `"3,200"`）。引出しを支出、預入れを収入として判定し、残高・メモ・ラベルも保存します。金額欄が両方空の行は読み飛ばします。
-
-アップロードした CSV ファイル自体はディスクや Docker volume に保存しません。受信データはメモリ上でパースし、DB への登録後にリクエスト処理が終わると破棄されます。
-
-取引は `transactions` テーブルに保存され、`GET /api/transactions?year=2026&month=11&kind=expense` で絞り込めます。`kind` は `expense` または `income` です。CSV の上限は 10 MiB です。
+- 金額欄の桁区切りカンマは CSV の引用符で囲まれている必要があります（例: `"3,200"`）
+- 引出しを支出、預入れを収入として判定し、残高・メモ・ラベルも保存します
+- 金額欄が両方空の行は読み飛ばします
+- アップロードした CSV ファイル自体はディスクや Docker volume に保存しません
+- 受信データはメモリ上でパースし DB への登録後にリクエスト処理が終わると破棄されます
+- 取引は `transactions` テーブルに保存され、`GET /api/transactions?year=2026&month=11&kind=expense` で絞り込めます
+- `kind` は `expense` または `income` です。CSV の上限は 10 MiB です

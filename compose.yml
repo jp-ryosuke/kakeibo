@@ -17,6 +17,9 @@ services:
 
   backend:
     build: ./backend
+    volumes:
+      - ./backend:/app
+      - backend_target:/app/target
     environment:
       DATABASE_URL: postgres://kakeibo:${POSTGRES_PASSWORD:-kakeibo_dev}@db:5432/kakeibo
       HOST: 0.0.0.0
@@ -30,6 +33,9 @@ services:
 
   frontend:
     build: ./frontend
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
     environment:
       VITE_API_BASE_URL: http://localhost:8080
     ports:
@@ -39,3 +45,5 @@ services:
 
 volumes:
   postgres_data:
+  backend_target:
+  frontend_node_modules:
