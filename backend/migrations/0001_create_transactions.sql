@@ -16,3 +16,9 @@ ALTER TABLE transactions ADD COLUMN IF NOT EXISTS label TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions (transaction_date);
 CREATE INDEX IF NOT EXISTS idx_transactions_kind ON transactions (kind);
+
+CREATE TABLE IF NOT EXISTS csv_imports (
+    content_hash TEXT PRIMARY KEY,
+    inserted_count BIGINT NOT NULL DEFAULT 0,
+    imported_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

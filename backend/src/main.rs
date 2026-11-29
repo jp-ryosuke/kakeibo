@@ -5,6 +5,7 @@ use chrono::NaiveDate;
 use encoding_rs::SHIFT_JIS;
 use futures_util::TryStreamExt;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use sqlx::{postgres::PgPoolOptions, PgPool};
 use std::env;
 
@@ -21,7 +22,7 @@ struct Transaction {
 }
 
 #[derive(Serialize)]
-struct UploadResult { inserted: usize }
+struct UploadResult { inserted: usize, skipped: usize, duplicate: bool }
 
 #[get("/health")]
 async fn health() -> HttpResponse { HttpResponse::Ok().body("ok") }
@@ -55,6 +56,7 @@ async fn upload_csv(pool: web::Data<PgPool>, mut payload: Multipart) -> Result<H
             bytes.extend_from_slice(&chunk);
         }
     }
+    let content_hash = format!("{:x}", Sha256::digest(&bytes));
 
     // Bank exports commonly use Shift_JIS; accept UTF-8 as well, including a UTF-8 BOM.
     let decoded;
@@ -85,12 +87,21 @@ async fn upload_csv(pool: web::Data<PgPool>, mut payload: Multipart) -> Result<H
     let label_idx = headers.iter().position(|h| h == "ラベル");
 
     let mut tx = pool.begin().await.map_err(error::ErrorInternalServerError)?;
+    let registered_hash = sqlx::query_scalar::<_, String>(
+        "INSERT INTO csv_imports (content_hash) VALUES ($1) ON CONFLICT DO NOTHING RETURNING content_hash")
+        .bind(&content_hash).fetch_optional(&mut *tx).await
+        .map_err(error::ErrorInternalServerError)?;
+    if registered_hash.is_none() {
+        tx.rollback().await.map_err(error::ErrorInternalServerError)?;
+        return Ok(HttpResponse::Ok().json(UploadResult { inserted: 0, skipped: 0, duplicate: true }));
+    }
     let mut inserted = 0;
+    let mut skipped = 0;
     for record in reader.records() {
         let record = record.map_err(error::ErrorBadRequest)?;
         if let (Some(out_idx), Some(in_idx)) = (withdrawal_idx, deposit_idx) {
-            let withdrawal = parse_optional_amount(record.get(out_idx).unwrap_or(""))?;
-            let deposit = parse_optional_amount(record.get(in_idx).unwrap_or(""))?;
+            let withdrawal = parse_movement_amount(record.get(out_idx).unwrap_or(""))?;
+            let deposit = parse_movement_amount(record.get(in_idx).unwrap_or(""))?;
             if withdrawal.is_none() && deposit.is_none() { continue; }
         }
         let date_text = record.get(date_idx).unwrap_or("").trim();
@@ -102,8 +113,8 @@ async fn upload_csv(pool: web::Data<PgPool>, mut payload: Multipart) -> Result<H
         let description = if description.is_empty() { "内容未記載" } else { description };
 
         let (amount, kind) = if let (Some(out_idx), Some(in_idx)) = (withdrawal_idx, deposit_idx) {
-            let withdrawal = parse_optional_amount(record.get(out_idx).unwrap_or(""))?;
-            let deposit = parse_optional_amount(record.get(in_idx).unwrap_or(""))?;
+            let withdrawal = parse_movement_amount(record.get(out_idx).unwrap_or(""))?;
+            let deposit = parse_movement_amount(record.get(in_idx).unwrap_or(""))?;
             match (withdrawal, deposit) {
                 (Some(out), None) if out > 0 => (out, "expense"),
                 (None, Some(input)) if input > 0 => (input, "income"),
@@ -117,19 +128,33 @@ async fn upload_csv(pool: web::Data<PgPool>, mut payload: Multipart) -> Result<H
         let balance = balance_idx.map(|i| parse_optional_amount(record.get(i).unwrap_or(""))).transpose()?.flatten();
         let memo = memo_idx.map(|i| record.get(i).unwrap_or("").trim()).filter(|s| !s.is_empty());
         let label = label_idx.map(|i| record.get(i).unwrap_or("").trim()).filter(|s| !s.is_empty());
+        let already_stored = sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS (SELECT 1 FROM transactions WHERE transaction_date = $1 AND description = $2 \
+             AND amount = $3 AND kind = $4 AND balance IS NOT DISTINCT FROM $5 \
+             AND memo IS NOT DISTINCT FROM $6 AND label IS NOT DISTINCT FROM $7)")
+            .bind(date).bind(description).bind(amount).bind(kind).bind(balance).bind(memo).bind(label)
+            .fetch_one(&mut *tx).await.map_err(error::ErrorInternalServerError)?;
+        if already_stored { skipped += 1; continue; }
         sqlx::query("INSERT INTO transactions (transaction_date, description, amount, kind, balance, memo, label) VALUES ($1, $2, $3, $4, $5, $6, $7)")
             .bind(date).bind(description).bind(amount).bind(kind).bind(balance).bind(memo).bind(label).execute(&mut *tx).await
             .map_err(error::ErrorInternalServerError)?;
         inserted += 1;
     }
+    sqlx::query("UPDATE csv_imports SET inserted_count = $1 WHERE content_hash = $2")
+        .bind(inserted as i64).bind(&content_hash).execute(&mut *tx).await
+        .map_err(error::ErrorInternalServerError)?;
     tx.commit().await.map_err(error::ErrorInternalServerError)?;
-    Ok(HttpResponse::Ok().json(UploadResult { inserted }))
+    Ok(HttpResponse::Ok().json(UploadResult { inserted, skipped, duplicate: false }))
 }
 
 fn parse_optional_amount(value: &str) -> Result<Option<i64>> {
     let value = value.trim().replace(',', "").replace('¥', "").replace('￥', "");
     if value.is_empty() || value == "-" { return Ok(None); }
     value.parse::<i64>().map(Some).map_err(error::ErrorBadRequest)
+}
+
+fn parse_movement_amount(value: &str) -> Result<Option<i64>> {
+    Ok(parse_optional_amount(value)?.filter(|amount| *amount != 0))
 }
 
 #[actix_web::main]

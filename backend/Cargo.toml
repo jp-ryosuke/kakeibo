@@ -12,5 +12,6 @@ csv = "1.3"
 encoding_rs = "0.8"
 futures-util = "0.3"
 serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
 sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "chrono", "macros"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

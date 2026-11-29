@@ -20,11 +20,14 @@ services:
     volumes:
       - ./backend:/app
       - backend_target:/app/target
+      - backend_target:/kache-cache
     environment:
       DATABASE_URL: postgres://kakeibo:${POSTGRES_PASSWORD:-kakeibo_dev}@db:5432/kakeibo
       HOST: 0.0.0.0
       PORT: 8080
       FRONTEND_ORIGIN: http://localhost:5173
+      RUSTC_WRAPPER: kache
+      KACHE_CACHE_DIR: /kache-cache
     ports:
       - "8080:8080"
     depends_on:

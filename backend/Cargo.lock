@@ -1252,6 +1252,7 @@ dependencies = [
  "encoding_rs",
  "futures-util",
  "serde",
+ "sha2",
  "sqlx",
  "tokio",
 ]
