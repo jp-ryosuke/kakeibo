@@ -2,10 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 
-# Print image build output as plain text, then start the containers.
-docker compose --progress plain build
 docker compose up -d
-# Clear previously detached app processes before launching fresh ones.
 docker compose restart backend frontend
 
 backend_id="$(docker compose ps -q backend)"
