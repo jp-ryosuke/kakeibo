@@ -16,3 +16,45 @@ main{padding-top:30px}.section-heading .heading-actions{display:flex;align-items
 
 .top-controls{display:flex;align-items:flex-start;flex-direction:column;gap:10px;margin-bottom:22px}.filter-panel{width:100%;min-width:0;border:1px solid #e4e9e2;border-radius:11px;background:#fff;box-shadow:0 5px 20px #27463006}.filter-panel .filter-bar{height:100%;padding:12px 15px;border:0;border-radius:inherit;background:transparent}.controls-upload-button{align-self:flex-start;min-height:34px;padding:7px 10px;font-size:11px;box-shadow:none}.controls-upload-button .upload-icon{width:17px;height:17px;font-size:14px}
 .provider-tabs{display:flex;gap:5px;width:max-content;margin-bottom:17px;padding:4px;border:1px solid #e4e9e2;border-radius:10px;background:#edf1eb}.provider-tabs button{min-width:100px;padding:9px 18px;border:0;border-radius:7px;background:transparent;color:#748278;font-size:12px;font-weight:600;cursor:pointer;transition:background .18s,color .18s,box-shadow .18s}.provider-tabs button:hover:not(:disabled){color:#31523d}.provider-tabs button.active{background:#fff;color:#24583f;box-shadow:0 2px 7px #27463012}.provider-tabs button:disabled{cursor:wait;opacity:.65}.provider-tabs button:focus-visible{outline:2px solid #8bae91;outline-offset:2px}
+.kind-tag.transfer{color:#657c9e;background:#edf1f7}.kind-tag.points{color:#9a7a3d;background:#fbf5e8}.kind-tag.refund{color:#527a70;background:#eaf5f1}.money.transfer{color:#657c9e}.money.points{color:#9a7a3d}.money.refund{color:#527a70}
+.charge-card .summary-icon{background:#edf1f7;color:#657c9e}.charge-card .summary-value{color:#657c9e}.points-card .summary-icon{background:#fbf5e8;color:#9a7a3d}.points-card .summary-value{color:#9a7a3d}
+
+/* PayPay の画面だけを淡い赤でまとめる */
+.paypay-view .provider-tabs{border-color:#f0d8d8;background:#fbefef}
+.paypay-view .provider-tabs button:hover:not(:disabled){color:#a7444d}
+.paypay-view .provider-tabs button.active{color:#a83f49;box-shadow:0 2px 7px #8f354212}
+.paypay-view .provider-tabs button:focus-visible{outline-color:#d9989d}
+.paypay-view .upload-button,.paypay-view .empty-upload{background:#bd6269;box-shadow:0 5px 12px #bd62691c}
+.paypay-view .upload-button:hover,.paypay-view .empty-upload:hover{background:#a94f58}
+.paypay-view .filter-panel{border-color:#f0dede;box-shadow:0 5px 20px #8f354208}
+.paypay-view .filter-bar select:focus{outline-color:#e5b8bb}
+.paypay-view .clear-filters,.paypay-view .filter-symbol{color:#b7666d}
+.paypay-view .eyebrow{color:#b7666d}
+.paypay-view .count-pill{background:#fbf0ef;color:#9f6268}
+.paypay-view .summary-card{border-color:#f0e2e2}
+.paypay-view .summary-card:after{border-color:#f1e5e5;box-shadow:0 0 0 12px #fcf8f8,0 0 0 25px #fdfafa}
+.paypay-view .expense-card .summary-icon{background:#fae9e9;color:#b65b64}
+.paypay-view .expense-card .summary-value{color:#ad505a}
+.paypay-view .charge-card .summary-icon{background:#f8eded;color:#ad6269}
+.paypay-view .charge-card .summary-value{color:#a9525b}
+.paypay-view .points-card .summary-icon{background:#fbf0ef;color:#b66e69}
+.paypay-view .points-card .summary-value{color:#a95d5c}
+.paypay-view .transactions-card{border-color:#f0e1e1;box-shadow:0 9px 30px #8f354208}
+.paypay-view .filter-bar{border-color:#f3e8e8}
+.paypay-view tbody tr:hover{background:#fdf8f8}
+.paypay-view .kind-tag.expense{color:#ad505a;background:#faeaea}
+.paypay-view .kind-tag.transfer{color:#a45660;background:#f9eded}
+.paypay-view .kind-tag.points{color:#a95d5c;background:#fbf0ef}
+.paypay-view .kind-tag.income{color:#a95d5c;background:#fbf0ef}
+.paypay-view .kind-tag.refund{color:#a65f67;background:#f9eeee}
+.paypay-view .money.expense,.paypay-view .money.transfer,.paypay-view .money.points,.paypay-view .money.income,.paypay-view .money.refund{color:#ad5961}
+.paypay-view .category-tag{background:#fbf0ef;color:#a95d5c}
+.paypay-view .sort-button:hover,.paypay-view .sort-button span{color:#b7666d}
+.paypay-view .spinner{border-color:#f1dede;border-top-color:#bd6269}
+.paypay-view .empty-icon{background:#faeeee;color:#ae6268}
+.paypay-view .upload-confirm{border-color:#f0dede}
+.paypay-view .confirm-actions .confirm-upload{border-color:#bd6269;background:#bd6269}
+.paypay-view .confirm-actions .confirm-upload:hover{border-color:#a94f58;background:#a94f58}
+
+.upload-confirm-backdrop{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:#15251dcc}.upload-confirm{width:min(100%,460px);padding:25px;border:1px solid #e4e9e2;border-radius:14px;background:#fff;box-shadow:0 20px 70px #10201755}.upload-confirm .eyebrow{margin-bottom:7px}.upload-confirm h2{margin:0 0 12px;color:#263d30;font-size:20px}.upload-confirm>p:not(.eyebrow){margin:0;color:#68766c;font-size:13px;line-height:1.7}.upload-confirm dl{margin:18px 0 14px;border-top:1px solid #edf0eb}.upload-confirm dl div{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid #edf0eb;font-size:12px}.upload-confirm dt{color:#89958b}.upload-confirm dd{margin:0;color:#34473b;font-weight:600;text-align:right}.upload-confirm .confirm-warning{padding:10px 12px;border-radius:7px;background:#fff6ed;color:#94613d;font-size:11px}.confirm-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}.confirm-actions button{min-height:38px;padding:0 14px;border:1px solid #dfe6de;border-radius:8px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}.cancel-upload{background:#fff;color:#69766c}.confirm-actions .confirm-upload{border-color:#24583f;background:#24583f;color:#fff}
+@media(max-width:480px){.upload-confirm{padding:20px}.confirm-actions{flex-direction:column-reverse}.confirm-actions button{width:100%}}

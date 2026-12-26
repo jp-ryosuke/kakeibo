@@ -1,0 +1,2 @@
+-- PayPay records are replaced by the confirmed date range during import.
+-- No transaction-level identity constraint is needed.
