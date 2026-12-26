@@ -93,7 +93,7 @@ async fn list_paypay_transactions(
     let year = query.get("year").and_then(|v| v.parse::<i32>().ok());
     let month = query.get("month").and_then(|v| v.parse::<u32>().ok());
     let kind = query.get("kind").filter(|v| {
-        matches!(v.as_str(), "income" | "expense" | "transfer" | "points" | "refund")
+        matches!(v.as_str(), "income" | "expense" | "transfer" | "points" | "refund" | "points_expired")
     });
     let rows = sqlx::query_as::<_, Transaction>(
         "SELECT id, transaction_date, description, amount, kind, NULL::BIGINT AS balance, \
@@ -336,8 +336,8 @@ fn parse_paypay_files(files: &[Vec<u8>]) -> Result<Vec<PaypayRow>> {
             let deposit = parse_movement_amount(record.get(deposit_idx).unwrap_or(""))?;
             let transaction_content = nonempty(record.get(content_idx).unwrap_or("")).map(ToOwned::to_owned);
             let (amount, kind) = match (withdrawal, deposit) {
-                (Some(value), None) => (value, match transaction_content.as_deref() { Some("チャージ") => "transfer", Some("ポイント、残高の獲得") => "points", Some(content) if content.contains("返金") => "refund", _ => "expense" }),
-                (None, Some(value)) => (value, match transaction_content.as_deref() { Some("チャージ") => "transfer", Some("ポイント、残高の獲得") => "points", Some(content) if content.contains("返金") => "refund", _ => "income" }),
+                (Some(value), None) => (value, paypay_kind(transaction_content.as_deref(), true)),
+                (None, Some(value)) => (value, paypay_kind(transaction_content.as_deref(), false)),
                 (None, None) => continue,
                 _ => return Err(error::ErrorBadRequest("each row must have either a withdrawal or a deposit")),
             };
@@ -367,6 +367,17 @@ fn parse_paypay_files(files: &[Vec<u8>]) -> Result<Vec<PaypayRow>> {
     }
     if rows.is_empty() { return Err(error::ErrorBadRequest("CSV contains no transaction rows")); }
     Ok(rows)
+}
+
+fn paypay_kind(content: Option<&str>, is_withdrawal: bool) -> &'static str {
+    match content {
+        Some(value) if value.contains("ポイント") && value.contains("失効") => "points_expired",
+        Some("チャージ") => "transfer",
+        Some("ポイント、残高の獲得") => "points",
+        Some(value) if value.contains("返金") => "refund",
+        _ if is_withdrawal => "expense",
+        _ => "income",
+    }
 }
 
 async fn import_paypay_csv(pool: &PgPool, files: &[Vec<u8>]) -> Result<UploadResult> {
@@ -493,6 +504,12 @@ async fn migrate(pool: &PgPool) -> Result<(), sqlx::Error> {
         &mut tx,
         5,
         include_str!("../migrations/0005_drop_paypay_identity_index.sql"),
+    )
+    .await?;
+    run_migration(
+        &mut tx,
+        6,
+        include_str!("../migrations/0006_paypay_points_expiration.sql"),
     )
     .await?;
     tx.commit().await

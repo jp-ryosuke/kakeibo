@@ -5,7 +5,7 @@ type Transaction = {
   transaction_date: string;
   description: string;
   amount: number;
-  kind: 'expense' | 'income' | 'transfer' | 'points' | 'refund';
+  kind: 'expense' | 'income' | 'transfer' | 'points' | 'points_expired' | 'refund';
   balance: number | null;
   memo: string | null;
   label: string | null;
@@ -108,8 +108,8 @@ export default function App() {
     return result;
   }, { expense: 0, income: 0, charge: 0, points: 0 }), [rows]);
   const kindLabels: Record<Transaction['kind'], string> = provider === 'paypay'
-    ? { expense: '支出', income: '収入', transfer: 'チャージ', points: 'ポイント付与', refund: '返金' }
-    : { expense: '支出', income: '収入', transfer: '振替', points: 'ポイント', refund: '返金' };
+    ? { expense: '支出', income: '収入', transfer: 'チャージ', points: 'ポイント付与', points_expired: 'ポイント失効', refund: '返金' }
+    : { expense: '支出', income: '収入', transfer: '振替', points: 'ポイント', points_expired: 'ポイント失効', refund: '返金' };
   const selectedRange = [year && `${year}年`, month && `${month}月`, fromDate && `${fromDate}以降`, toDate && `${toDate}まで`, kind && kindLabels[kind as Transaction['kind']]].filter(Boolean).join('・') || '全期間';
   const selectedPeriod = [year && `${year}年`, month && `${month}月`, fromDate && `${fromDate}以降`, toDate && `${toDate}まで`].filter(Boolean).join('・') || '全期間';
 
@@ -228,7 +228,7 @@ export default function App() {
           <label><span>月</span><select value={month} onChange={event => setMonth(event.target.value)}><option value="">すべて</option>{Array.from({ length: 12 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}月</option>)}</select></label>
           <label><span>開始日</span><input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)}/></label>
           <label><span>終了日</span><input type="date" value={toDate} onChange={event => setToDate(event.target.value)}/></label>
-          <label><span>種別</span><select value={kind} onChange={event => setKind(event.target.value)}><option value="">すべて</option><option value="expense">支出</option>{provider === 'paypay' ? <><option value="transfer">チャージ</option><option value="points">ポイント付与</option><option value="income">収入</option><option value="refund">返金</option></> : <option value="income">収入</option>}</select></label>
+          <label><span>種別</span><select value={kind} onChange={event => setKind(event.target.value)}><option value="">すべて</option><option value="expense">支出</option>{provider === 'paypay' ? <><option value="transfer">チャージ</option><option value="points">ポイント付与</option><option value="points_expired">ポイント失効</option><option value="income">収入</option><option value="refund">返金</option></> : <option value="income">収入</option>}</select></label>
           {(year || month || fromDate || toDate || kind) && <button className="clear-filters" onClick={() => { setYear(''); setMonth(''); setFromDate(''); setToDate(''); setKind(''); }}>リセット</button>}
         </div></div>
       </section>
@@ -276,7 +276,7 @@ export default function App() {
       <section className="transactions-card">
         <div className="section-heading"><div><p className="eyebrow">HISTORY</p><h2>取引履歴</h2></div><span className="count-pill">{rows.length} 件</span></div>
         <div className="table-scroll"><table><thead><tr><th aria-sort={sortField === 'date' ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}><button className="sort-button" onClick={() => toggleSort('date')} aria-label={`日付を${sortField === 'date' && sortDirection === 'asc' ? '降順' : '昇順'}に並べ替え`}>日付 <span>{sortField === 'date' ? (sortDirection === 'asc' ? '↑' : '↓') : '↕'}</span></button></th><th>内容</th><th>ラベル</th><th>種別</th><th className="numeric" aria-sort={sortField === 'amount' ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}><button className="sort-button" onClick={() => toggleSort('amount')} aria-label={`金額を${sortField === 'amount' && sortDirection === 'asc' ? '降順' : '昇順'}に並べ替え`}>金額 <span>{sortField === 'amount' ? (sortDirection === 'asc' ? '↑' : '↓') : '↕'}</span></button></th></tr></thead>
-          <tbody>{sortedRows.map(row => <tr key={row.id}><td className="date-cell">{row.transaction_date.replaceAll('-', '.')}</td><td><span className="description">{row.description}</span>{row.memo && <span className="memo">{row.memo}</span>}</td><td>{row.label ? <span className="category-tag">{row.label}</span> : <span className="subtle">—</span>}</td><td><span className={`kind-tag ${row.kind}`}><i/>{kindLabels[row.kind]}</span></td><td className={`numeric money ${row.kind}`}>{row.kind === 'expense' ? '−' : row.kind === 'income' || row.kind === 'points' || row.kind === 'refund' ? '+' : ''}{yen(row.amount)}</td></tr>)}</tbody>
+          <tbody>{sortedRows.map(row => <tr key={row.id}><td className="date-cell">{row.transaction_date.replaceAll('-', '.')}</td><td><span className="description">{row.description}</span>{row.memo && <span className="memo">{row.memo}</span>}</td><td>{row.label ? <span className="category-tag">{row.label}</span> : <span className="subtle">—</span>}</td><td><span className={`kind-tag ${row.kind}`}><i/>{kindLabels[row.kind]}</span></td><td className={`numeric money ${row.kind}`}>{row.kind === 'expense' || row.kind === 'points_expired' ? '−' : row.kind === 'income' || row.kind === 'points' || row.kind === 'refund' ? '+' : ''}{yen(row.amount)}</td></tr>)}</tbody>
         </table>
         {!loading && rows.length === 0 && <div className="empty-state"><div className="empty-icon">↗</div><h3>取引はまだありません</h3><p>CSV を取り込むと、ここに取引履歴が表示されます。</p><label className="empty-upload">CSV アップロード (複数選択可)<input type="file" accept=".csv,text/csv" multiple disabled={uploading || Boolean(pendingUpload)} onChange={event => { previewUpload(event.currentTarget.files); event.currentTarget.value = ''; }}/></label></div>}
         {loading && <div className="loading-state"><span className="spinner"/>取引を読み込んでいます</div>}

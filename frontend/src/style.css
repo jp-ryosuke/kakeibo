@@ -35,19 +35,24 @@ main{padding-top:30px}.section-heading .heading-actions{display:flex;align-items
 .paypay-view .summary-card:after{border-color:#f1e5e5;box-shadow:0 0 0 12px #fcf8f8,0 0 0 25px #fdfafa}
 .paypay-view .expense-card .summary-icon{background:#fae9e9;color:#b65b64}
 .paypay-view .expense-card .summary-value{color:#ad505a}
-.paypay-view .charge-card .summary-icon{background:#f8eded;color:#ad6269}
-.paypay-view .charge-card .summary-value{color:#a9525b}
-.paypay-view .points-card .summary-icon{background:#fbf0ef;color:#b66e69}
-.paypay-view .points-card .summary-value{color:#a95d5c}
+.paypay-view .charge-card .summary-icon{background:#eaf5ee;color:#438266}
+.paypay-view .charge-card .summary-value{color:#3e8061}
+.paypay-view .points-card .summary-icon{background:#fbf5e8;color:#9a7a3d}
+.paypay-view .points-card .summary-value{color:#9a7a3d}
 .paypay-view .transactions-card{border-color:#f0e1e1;box-shadow:0 9px 30px #8f354208}
 .paypay-view .filter-bar{border-color:#f3e8e8}
 .paypay-view tbody tr:hover{background:#fdf8f8}
 .paypay-view .kind-tag.expense{color:#ad505a;background:#faeaea}
-.paypay-view .kind-tag.transfer{color:#a45660;background:#f9eded}
-.paypay-view .kind-tag.points{color:#a95d5c;background:#fbf0ef}
+.paypay-view .kind-tag.transfer{color:#438268;background:#edf7f0}
+.paypay-view .kind-tag.points{color:#9a7a3d;background:#fbf5e8}
+.paypay-view .kind-tag.points_expired{color:#8c7952;background:#f5f0e5}
 .paypay-view .kind-tag.income{color:#a95d5c;background:#fbf0ef}
 .paypay-view .kind-tag.refund{color:#a65f67;background:#f9eeee}
-.paypay-view .money.expense,.paypay-view .money.transfer,.paypay-view .money.points,.paypay-view .money.income,.paypay-view .money.refund{color:#ad5961}
+.paypay-view .money.expense{color:#ba6251}
+.paypay-view .money.transfer{color:#438268}
+.paypay-view .money.points{color:#9a7a3d}
+.paypay-view .money.points_expired{color:#8c7952}
+.paypay-view .money.income,.paypay-view .money.refund{color:#ad5961}
 .paypay-view .category-tag{background:#fbf0ef;color:#a95d5c}
 .paypay-view .sort-button:hover,.paypay-view .sort-button span{color:#b7666d}
 .paypay-view .spinner{border-color:#f1dede;border-top-color:#bd6269}
