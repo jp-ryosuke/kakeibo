@@ -12,6 +12,7 @@ type Transaction = {
 };
 type Notice = { text: string; type: 'success' | 'error' };
 type ChartBucket = { key: string; label: string; expense: number; income: number };
+type Provider = 'smbc' | 'paypay';
 const api = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080';
 const yen = (amount: number) => `¥${amount.toLocaleString('ja-JP')}`;
 const compactYen = (amount: number) => `¥${new Intl.NumberFormat('ja-JP', { notation: 'compact', maximumFractionDigits: 1 }).format(amount)}`;
@@ -24,6 +25,7 @@ async function responseData(response: Response) {
 }
 
 export default function App() {
+  const [provider, setProvider] = useState<Provider>('smbc');
   const [allRows, setAllRows] = useState<Transaction[]>([]);
   const [years, setYears] = useState<string[]>([]);
   const [year, setYear] = useState('');
@@ -42,7 +44,9 @@ export default function App() {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    fetch(`${api}/api/transactions`, { signal: controller.signal }).then(async response => {
+    setAllRows([]);
+    setYears([]);
+    fetch(`${api}/api/${provider}/transactions`, { signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error((await responseData(response)).message || '取引の取得に失敗しました');
       return response.json() as Promise<Transaction[]>;
     }).then(data => {
@@ -61,7 +65,7 @@ export default function App() {
       setNotice({ text: error instanceof Error ? error.message : '取引の取得に失敗しました', type: 'error' });
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [reload]);
+  }, [provider, reload]);
 
   const rows = useMemo(() => allRows.filter(row =>
     (!year || row.transaction_date.startsWith(`${year}-`)) &&
@@ -117,6 +121,14 @@ export default function App() {
     else { setSortField(field); setSortDirection('desc'); }
   }
 
+  function selectProvider(nextProvider: Provider) {
+    if (nextProvider === provider) return;
+    setProvider(nextProvider);
+    setYear(''); setMonth(''); setFromDate(''); setToDate(''); setKind('');
+    setNotice(null);
+    latestMonthInitialized.current = false;
+  }
+
   const chartMax = Math.max(1, ...chartData.flatMap(bucket => [bucket.expense, bucket.income]));
   const chartWidth = Math.max(720, chartData.length * 62);
   const chartHeight = 250;
@@ -142,7 +154,7 @@ export default function App() {
         const body = new FormData();
         body.append('file', file);
         try {
-          const response = await fetch(`${api}/api/transactions/upload`, { method: 'POST', body });
+          const response = await fetch(`${api}/api/${provider}/transactions/upload`, { method: 'POST', body });
           const data = await responseData(response);
           if (!response.ok) throw new Error(data.message || data.error || `HTTP ${response.status}`);
           if (data.duplicate) { duplicateFiles += 1; continue; }
@@ -166,6 +178,11 @@ export default function App() {
     <nav className="topbar"><a className="brand" href="#"><span className="brand-mark">¥</span><span>kakeibo</span></a><span className="topbar-note">YOUR MONEY, IN BALANCE</span></nav>
     <main>
       {notice && <div className={`notice ${notice.type}`} role="status"><span className="notice-dot"/>{notice.text}<button aria-label="閉じる" onClick={() => setNotice(null)}>×</button></div>}
+
+      <div className="provider-tabs" role="tablist" aria-label="金融サービス">
+        <button id="provider-smbc" role="tab" disabled={uploading} aria-selected={provider === 'smbc'} className={provider === 'smbc' ? 'active' : ''} onClick={() => selectProvider('smbc')}>SMBC</button>
+        <button id="provider-paypay" role="tab" disabled={uploading} aria-selected={provider === 'paypay'} className={provider === 'paypay' ? 'active' : ''} onClick={() => selectProvider('paypay')}>PayPay</button>
+      </div>
 
       <section className="top-controls">
         <label className={`upload-button controls-upload-button ${uploading ? 'is-loading' : ''}`}><span className="upload-icon">↑</span>{uploading ? '取り込み中…' : 'CSV アップロード (複数選択可)'}<input type="file" accept=".csv,text/csv" multiple disabled={uploading} onChange={event => { upload(event.currentTarget.files); event.currentTarget.value = ''; }}/></label>
